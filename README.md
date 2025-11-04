@@ -104,3 +104,55 @@ Extract all media streams from the file 'YOU_FILE_PATH' and save outputs to 'YOU
 ```
 Overlay file1 'YOU_FILE_PATH_1' and file2 'YOU_FILE_PATH_2', using file1 as the background. Scale file2 down to half its original resolution and position it at the top-right corner of file1. Save the output to 'YOUR_OUTPUT_PATH'.
 ```
+
+## Run with Docker
+You can run the MCP FFmpeg Tools in HTTP mode via Docker.
+This allows you to expose the MCP API (/mcp) over an HTTP port for use by clients.
+
+### Option 1 — Pull from Docker Hub
+You can directly pull and run the official image from Docker Hub:
+```bash
+docker pull gamhoi/mcp-ffmpeg-tools:latest
+```
+
+Run it on port 8000:
+```bash
+docker run -d -p 8000:8000 gamhoi/mcp-ffmpeg-tools:latest --port 8000
+```
+
+Add the following configuration to your Claude Desktop settings:
+```json
+{
+    "mcpServers": {
+        "mcp-ffmpeg-tools-http": {
+            "type": "streamableHttp",
+            "url": "http://localhost:8000/mcp"
+        }
+    }
+}
+```
+> Note: The default URL `http://localhost:8000/mcp` assumes the MCP server runs locally.
+> If you're running in a remote or networked environment, replace `localhost` with your host IP or domain name.
+
+### Option 2 — Build locally
+If you prefer to build from Dockerfile:
+```bash
+docker build -t mcp-ffmpeg-tools .
+```
+
+### Accessing local files
+By default, the container’s internal ffmpeg cannot access your local files outside Docker.
+To allow it to process local videos, you must mount a host directory into the container.
+
+Example:
+```bash
+docker run -d -p 8000:8000 -v /local_media:/media gamhoi/mcp-ffmpeg-tools:latest --port 8000
+```
+In this example:
+- You can put your local video files on: /local_media/sample.mp4 
+- Inside the container, the same file will be accessible as: /media/sample.mp4
+
+So when you ask the LLM to process a local file, you should do like this:
+```
+Extract all media streams from the file /media/sample.mp4 and save outputs to /media/
+```

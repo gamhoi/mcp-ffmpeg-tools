@@ -10,11 +10,13 @@ import os
 import io
 # import asyncio
 import subprocess
+import argparse
 from pathlib import Path
 # from urllib.parse import quote, unquote
 from typing import Dict, Any, Optional, Annotated
-from mcp.server.fastmcp import FastMCP, Image
-from mcp.server.fastmcp.prompts.base import Message
+from fastmcp import FastMCP
+from fastmcp.utilities.types import Image
+from pydantic import Field
 
 ffmpeg_src_root = str(Path(__file__).resolve().parent.parent) + "/ffmpeg_src/"
 # Create a server instance
@@ -46,7 +48,7 @@ def execute_ff(args: list[str]) -> dict:
 
 @mcp.tool("execute_ffmpeg", 
           description = "Full list of ffmpeg command arguments. Example: ['ffmpeg', '-i', 'in.mp4', 'out.mp4']")
-def execute_ffmpeg(args: list[str]) -> dict:
+def execute_ffmpeg(args: Annotated[list[str], Field(description="The exact argv list to pass to ffmpeg, Example: ['ffmpeg', '-i', 'in.mp4', 'out.mp4']")]) -> dict:
     """
     Execute an ffmpeg command using local file inputs/outputs.
     """
@@ -56,7 +58,7 @@ def execute_ffmpeg(args: list[str]) -> dict:
 
 @mcp.tool("execute_ffprobe", 
           description = "Full list of ffprobe command arguments. Example: ['ffprobe', 'in.mp4']")
-def execute_ffprobe(args: list[str]) -> dict:
+def execute_ffprobe(args: Annotated[list[str], Field(description="The exact argv list to pass to ffprobe, Example: ['ffprobe', 'in.mp4']")]) -> dict:
     """
     Execute an ffprobe command using local file inputs/outputs.
     Network protocols like http/rtmp are not supported.
@@ -73,7 +75,7 @@ def execute_ffprobe(args: list[str]) -> dict:
 # )
 @mcp.tool("get_ffmpeg_source_code",
           description = "Returns file contents or an error message. Example: /libavfilter/src_movie.c")
-def get_ffmpeg_source_code(path: str) -> str:
+def get_ffmpeg_source_code(path: Annotated[str, Field(description="The path to the file to read, Example: /libavfilter/src_movie.c")]) -> str:
     """
     Read source code from a specified path
     """
@@ -92,7 +94,7 @@ def get_ffmpeg_source_code(path: str) -> str:
     
 @mcp.tool("ls_ffmpeg_source_code",
           description = "Returns files or an error message. Example: /libavfilter/")
-def ls_ffmpeg_source_code(path: str) -> list[str]:
+def ls_ffmpeg_source_code(path: Annotated[str, Field(description="The path to the directory to list, Example: /libavfilter/")]) -> list[str]:
     """
     list all of files in a specified path
     """
@@ -109,7 +111,8 @@ def ls_ffmpeg_source_code(path: str) -> list[str]:
         raise RuntimeError(f"Error reading file: {str(e)}")
 
 @mcp.tool("get_screenshot", description="Get a screenshot from a media file at a given timestamp. Parameters: file path and timestamp (format '00:00:00'). Return an Image object.")
-def get_screenshot(file_path: str, timestamp: str) -> Image:
+def get_screenshot(file_path: Annotated[str, Field(description="The path to the media file to extract screenshot from, Example: in.mp4")],
+                   timestamp: Annotated[str, Field(description="The timestamp to extract screenshot from, Example: 00:10:00")]) -> Image:
     """
     Extract a screenshot from a media file at the specified timestamp and return as an Image.
     """
@@ -140,10 +143,20 @@ def get_screenshot(file_path: str, timestamp: str) -> Image:
         raise RuntimeError(f"Failed to extract screenshot: {e}")
 
 def main():
-    """
-    Run the MCP server.
-    """
-    mcp.run()
+    """Start the MCP server (stdio or HTTP)."""
+    parser = argparse.ArgumentParser(description="Run MCP FFmpeg Tools server.")
+    parser.add_argument("--transport", choices=["stdio", "http"], default="stdio",
+                        help="Transport type: stdio (default) or http.")
+    parser.add_argument("--host", default="0.0.0.0", help="HTTP bind host (only for http).")
+    parser.add_argument("--port", type=int, default=8000, help="HTTP port (only for http).")
+    args = parser.parse_args()
+
+    if args.transport == "http":
+        print(f"Starting HTTP server on {args.host}:{args.port}")
+        mcp.run(transport="http", host=args.host, port=args.port)
+    else:
+        print("Starting stdio server")
+        mcp.run()
 
 if __name__ == "__main__":
     main()
